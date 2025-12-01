@@ -165,17 +165,31 @@
         autoRotate = false;
       });
 
-      // Starfield
+      // Multi-layer starfield with depth
       createStarfield();
+      
+      // Add nebula background
+      createNebula();
+      
+      // Add asteroid belt
+      createAsteroidBelt();
+      
+      // Add space dust particles
+      createSpaceDust();
 
       // Lighting
-      const ambientLight = new THREE.AmbientLight(0x333333);
+      const ambientLight = new THREE.AmbientLight(0x222244);
       scene.add(ambientLight);
 
-      const sunLight = new THREE.PointLight(0xffffff, 2, 5000);
+      const sunLight = new THREE.PointLight(0xfff4e6, 3, 5000);
       sunLight.position.set(0, 0, 0);
       sunLight.castShadow = true;
       scene.add(sunLight);
+      
+      // Add rim light for depth
+      const rimLight = new THREE.DirectionalLight(0x4466ff, 0.3);
+      rimLight.position.set(100, 100, 100);
+      scene.add(rimLight);
 
       // Create Sun
       createSun();
@@ -194,45 +208,707 @@
     }
 
     function createStarfield() {
-      const starsGeometry = new THREE.BufferGeometry();
-      const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5 });
-
-      const starsVertices = [];
-      for (let i = 0; i < 10000; i++) {
-        const x = (Math.random() - 0.5) * 4000;
-        const y = (Math.random() - 0.5) * 4000;
-        const z = (Math.random() - 0.5) * 4000;
-        starsVertices.push(x, y, z);
-      }
-
-      starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
-      const stars = new THREE.Points(starsGeometry, starsMaterial);
-      scene.add(stars);
-    }
-
-    function createSun() {
-      const sunGeometry = new THREE.SphereGeometry(20, 64, 64);
-      const sunMaterial = new THREE.MeshBasicMaterial({ 
-        color: 0xfdb813,
-        emissive: 0xfdb813,
-        emissiveIntensity: 1
-      });
-      sun = new THREE.Mesh(sunGeometry, sunMaterial);
+      // Layer 1: Distant stars
+      const stars1Geometry = new THREE.BufferGeometry();
+      const stars1Vertices = [];
+      const stars1Colors = [];
       
-      // Sun glow
-      const glowGeometry = new THREE.SphereGeometry(22, 64, 64);
-      const glowMaterial = new THREE.MeshBasicMaterial({
-        color: 0xff6600,
+      for (let i = 0; i < 8000; i++) {
+        const x = (Math.random() - 0.5) * 5000;
+        const y = (Math.random() - 0.5) * 5000;
+        const z = (Math.random() - 0.5) * 5000;
+        stars1Vertices.push(x, y, z);
+        
+        // Vary star colors (white, blue, yellow, red)
+        const colorChoice = Math.random();
+        if (colorChoice < 0.7) {
+          stars1Colors.push(1, 1, 1); // White
+        } else if (colorChoice < 0.85) {
+          stars1Colors.push(0.7, 0.8, 1); // Blue
+        } else if (colorChoice < 0.95) {
+          stars1Colors.push(1, 1, 0.7); // Yellow
+        } else {
+          stars1Colors.push(1, 0.7, 0.7); // Red
+        }
+      }
+      
+      stars1Geometry.setAttribute('position', new THREE.Float32BufferAttribute(stars1Vertices, 3));
+      stars1Geometry.setAttribute('color', new THREE.Float32BufferAttribute(stars1Colors, 3));
+      
+      const stars1Material = new THREE.PointsMaterial({ 
+        size: 1.5,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8
+      });
+      
+      const stars1 = new THREE.Points(stars1Geometry, stars1Material);
+      stars1.name = 'stars1';
+      scene.add(stars1);
+      
+      // Layer 2: Closer twinkling stars
+      const stars2Geometry = new THREE.BufferGeometry();
+      const stars2Vertices = [];
+      const stars2Sizes = [];
+      
+      for (let i = 0; i < 2000; i++) {
+        const x = (Math.random() - 0.5) * 3000;
+        const y = (Math.random() - 0.5) * 3000;
+        const z = (Math.random() - 0.5) * 3000;
+        stars2Vertices.push(x, y, z);
+        stars2Sizes.push(Math.random() * 2 + 1);
+      }
+      
+      stars2Geometry.setAttribute('position', new THREE.Float32BufferAttribute(stars2Vertices, 3));
+      stars2Geometry.setAttribute('size', new THREE.Float32BufferAttribute(stars2Sizes, 1));
+      
+      const stars2Material = new THREE.PointsMaterial({ 
+        color: 0xffffff,
+        size: 2,
+        transparent: true,
+        opacity: 0.9
+      });
+      
+      const stars2 = new THREE.Points(stars2Geometry, stars2Material);
+      stars2.name = 'stars2';
+      scene.add(stars2);
+    }
+    
+    function createNebula() {
+      // Create colorful nebula clouds in background
+      const nebulaGroup = new THREE.Group();
+      nebulaGroup.name = 'nebula';
+      
+      const nebulaColors = [
+        { color: 0x8844ff, opacity: 0.08 },
+        { color: 0xff4488, opacity: 0.06 },
+        { color: 0x44ff88, opacity: 0.05 },
+        { color: 0x4488ff, opacity: 0.07 }
+      ];
+      
+      nebulaColors.forEach((config, index) => {
+        const nebulaGeometry = new THREE.SphereGeometry(800, 32, 32);
+        const nebulaMaterial = new THREE.MeshBasicMaterial({
+          color: config.color,
+          transparent: true,
+          opacity: config.opacity,
+          side: THREE.BackSide,
+          blending: THREE.AdditiveBlending
+        });
+        
+        const nebula = new THREE.Mesh(nebulaGeometry, nebulaMaterial);
+        nebula.position.set(
+          (Math.random() - 0.5) * 2000,
+          (Math.random() - 0.5) * 2000,
+          (Math.random() - 0.5) * 2000
+        );
+        nebula.name = `nebulaCloud${index}`;
+        nebulaGroup.add(nebula);
+      });
+      
+      scene.add(nebulaGroup);
+    }
+    
+    function createAsteroidBelt() {
+      // Create asteroid belt between Mars and Jupiter
+      const asteroidGroup = new THREE.Group();
+      asteroidGroup.name = 'asteroidBelt';
+      
+      const asteroidCount = 300;
+      const beltRadius = 120; // Between Mars (100) and Jupiter (140)
+      
+      for (let i = 0; i < asteroidCount; i++) {
+        const size = Math.random() * 0.5 + 0.2;
+        const geometry = new THREE.DodecahedronGeometry(size, 0);
+        const material = new THREE.MeshStandardMaterial({
+          color: 0x8b7355,
+          roughness: 0.9,
+          metalness: 0.1
+        });
+        
+        const asteroid = new THREE.Mesh(geometry, material);
+        
+        // Random position in belt
+        const angle = Math.random() * Math.PI * 2;
+        const radiusVar = beltRadius + (Math.random() - 0.5) * 20;
+        const heightVar = (Math.random() - 0.5) * 5;
+        
+        asteroid.position.x = Math.cos(angle) * radiusVar;
+        asteroid.position.z = Math.sin(angle) * radiusVar;
+        asteroid.position.y = heightVar;
+        
+        // Random rotation
+        asteroid.rotation.x = Math.random() * Math.PI;
+        asteroid.rotation.y = Math.random() * Math.PI;
+        asteroid.rotation.z = Math.random() * Math.PI;
+        
+        // Store orbit data
+        asteroid.userData = {
+          angle: angle,
+          radius: radiusVar,
+          orbitSpeed: 0.015 + Math.random() * 0.01,
+          rotationSpeed: (Math.random() - 0.5) * 0.02
+        };
+        
+        asteroidGroup.add(asteroid);
+      }
+      
+      scene.add(asteroidGroup);
+    }
+    
+    function createSpaceDust() {
+      // Floating space dust particles
+      const dustGeometry = new THREE.BufferGeometry();
+      const dustVertices = [];
+      const dustVelocities = [];
+      
+      for (let i = 0; i < 1000; i++) {
+        const x = (Math.random() - 0.5) * 1000;
+        const y = (Math.random() - 0.5) * 1000;
+        const z = (Math.random() - 0.5) * 1000;
+        dustVertices.push(x, y, z);
+        
+        dustVelocities.push(
+          (Math.random() - 0.5) * 0.05,
+          (Math.random() - 0.5) * 0.05,
+          (Math.random() - 0.5) * 0.05
+        );
+      }
+      
+      dustGeometry.setAttribute('position', new THREE.Float32BufferAttribute(dustVertices, 3));
+      dustGeometry.setAttribute('velocity', new THREE.Float32BufferAttribute(dustVelocities, 3));
+      
+      const dustMaterial = new THREE.PointsMaterial({
+        color: 0xaaaaaa,
+        size: 0.5,
         transparent: true,
         opacity: 0.3
       });
-      const glow = new THREE.Mesh(glowGeometry, glowMaterial);
-      sun.add(glow);
+      
+      const dust = new THREE.Points(dustGeometry, dustMaterial);
+      dust.name = 'spaceDust';
+      scene.add(dust);
+    }
+
+    function createSunTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+      
+      // Base gradient
+      const gradient = ctx.createRadialGradient(512, 512, 0, 512, 512, 512);
+      gradient.addColorStop(0, '#fff9e6');
+      gradient.addColorStop(0.2, '#ffd700');
+      gradient.addColorStop(0.5, '#ff8c00');
+      gradient.addColorStop(0.8, '#ff6b00');
+      gradient.addColorStop(1, '#ff4500');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1024, 1024);
+      
+      // Solar granulation pattern
+      for (let i = 0; i < 200; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        const radius = Math.random() * 20 + 10;
+        const cellGradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        cellGradient.addColorStop(0, 'rgba(255, 230, 150, 0.4)');
+        cellGradient.addColorStop(1, 'rgba(255, 140, 0, 0.2)');
+        ctx.fillStyle = cellGradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // Sunspots
+      for (let i = 0; i < 15; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        const radius = Math.random() * 15 + 5;
+        ctx.fillStyle = 'rgba(100, 50, 0, 0.6)';
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Penumbra
+        ctx.fillStyle = 'rgba(180, 90, 0, 0.3)';
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSun() {
+      sun = new THREE.Group();
+      
+      // Main sun body with animated shader-like texture
+      const sunGeometry = new THREE.SphereGeometry(20, 128, 128);
+      const sunTexture = createSunTexture();
+      const sunMaterial = new THREE.MeshBasicMaterial({ 
+        map: sunTexture,
+        emissive: 0xfdb813,
+        emissiveIntensity: 1.2
+      });
+      const sunMesh = new THREE.Mesh(sunGeometry, sunMaterial);
+      sunMesh.name = 'sunCore';
+      sun.add(sunMesh);
+      
+      // Photosphere layer (surface details)
+      const photosphereGeometry = new THREE.SphereGeometry(20.5, 128, 128);
+      const photosphereMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffaa00,
+        transparent: true,
+        opacity: 0.4,
+        blending: THREE.AdditiveBlending
+      });
+      const photosphere = new THREE.Mesh(photosphereGeometry, photosphereMaterial);
+      photosphere.name = 'photosphere';
+      sun.add(photosphere);
+      
+      // Chromosphere - first atmospheric layer
+      const chromosphereGeometry = new THREE.SphereGeometry(22, 128, 128);
+      const chromosphereMaterial = new THREE.MeshBasicMaterial({
+        color: 0xff6600,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending
+      });
+      const chromosphere = new THREE.Mesh(chromosphereGeometry, chromosphereMaterial);
+      chromosphere.name = 'chromosphere';
+      sun.add(chromosphere);
+      
+      // Corona layer 1 - inner corona
+      const corona1Geometry = new THREE.SphereGeometry(24, 128, 128);
+      const corona1Material = new THREE.MeshBasicMaterial({
+        color: 0xff8833,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending
+      });
+      const corona1 = new THREE.Mesh(corona1Geometry, corona1Material);
+      corona1.name = 'corona1';
+      sun.add(corona1);
+      
+      // Corona layer 2 - middle corona
+      const corona2Geometry = new THREE.SphereGeometry(27, 128, 128);
+      const corona2Material = new THREE.MeshBasicMaterial({
+        color: 0xff5522,
+        transparent: true,
+        opacity: 0.15,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending
+      });
+      const corona2 = new THREE.Mesh(corona2Geometry, corona2Material);
+      corona2.name = 'corona2';
+      sun.add(corona2);
+      
+      // Corona layer 3 - outer corona
+      const corona3Geometry = new THREE.SphereGeometry(31, 128, 128);
+      const corona3Material = new THREE.MeshBasicMaterial({
+        color: 0xff3311,
+        transparent: true,
+        opacity: 0.1,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending
+      });
+      const corona3 = new THREE.Mesh(corona3Geometry, corona3Material);
+      corona3.name = 'corona3';
+      sun.add(corona3);
+      
+      // Massive solar flare particle system
+      const flareCount = 500;
+      const flareGeometry = new THREE.BufferGeometry();
+      const flarePositions = [];
+      const flareVelocities = [];
+      const flareSizes = [];
+      const flareLifetimes = [];
+      
+      for (let i = 0; i < flareCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        const radius = 21 + Math.random() * 15;
+        
+        const x = radius * Math.sin(phi) * Math.cos(theta);
+        const y = radius * Math.sin(phi) * Math.sin(theta);
+        const z = radius * Math.cos(phi);
+        
+        flarePositions.push(x, y, z);
+        
+        // Velocity for animation
+        flareVelocities.push(
+          (Math.random() - 0.5) * 0.2,
+          (Math.random() - 0.5) * 0.2,
+          (Math.random() - 0.5) * 0.2
+        );
+        
+        flareSizes.push(Math.random() * 4 + 1);
+        flareLifetimes.push(Math.random());
+      }
+      
+      flareGeometry.setAttribute('position', new THREE.Float32BufferAttribute(flarePositions, 3));
+      flareGeometry.setAttribute('velocity', new THREE.Float32BufferAttribute(flareVelocities, 3));
+      flareGeometry.setAttribute('size', new THREE.Float32BufferAttribute(flareSizes, 1));
+      flareGeometry.setAttribute('lifetime', new THREE.Float32BufferAttribute(flareLifetimes, 1));
+      
+      const flareMaterial = new THREE.PointsMaterial({
+        color: 0xffdd44,
+        size: 3,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      
+      const flares = new THREE.Points(flareGeometry, flareMaterial);
+      flares.name = 'flares';
+      sun.add(flares);
+      
+      // Prominence eruptions (larger ejections)
+      const prominenceCount = 50;
+      const prominenceGeometry = new THREE.BufferGeometry();
+      const prominencePositions = [];
+      
+      for (let i = 0; i < prominenceCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        const radius = 22 + Math.random() * 10;
+        
+        const x = radius * Math.sin(phi) * Math.cos(theta);
+        const y = radius * Math.sin(phi) * Math.sin(theta);
+        const z = radius * Math.cos(phi);
+        
+        prominencePositions.push(x, y, z);
+      }
+      
+      prominenceGeometry.setAttribute('position', new THREE.Float32BufferAttribute(prominencePositions, 3));
+      
+      const prominenceMaterial = new THREE.PointsMaterial({
+        color: 0xff4422,
+        size: 5,
+        transparent: true,
+        opacity: 0.7,
+        blending: THREE.AdditiveBlending
+      });
+      
+      const prominences = new THREE.Points(prominenceGeometry, prominenceMaterial);
+      prominences.name = 'prominences';
+      sun.add(prominences);
       
       scene.add(sun);
     }
 
-    function createPlanet(size, color, distance, orbitSpeed, rotationSpeed, hasRings = false) {
+    function createDetailedTexture(canvas, drawFunction) {
+      const ctx = canvas.getContext('2d');
+      drawFunction(ctx, canvas.width, canvas.height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function createMercuryTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Base color
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#b0b0b0');
+      gradient.addColorStop(0.5, '#8c8c8c');
+      gradient.addColorStop(1, '#6e6e6e');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Craters
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 15 + 3;
+        ctx.fillStyle = `rgba(60, 60, 60, ${Math.random() * 0.5 + 0.3})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createVenusTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Base atmosphere color
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#ffd89b');
+      gradient.addColorStop(0.5, '#e6b84d');
+      gradient.addColorStop(1, '#c9a03d');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Swirling clouds
+      for (let i = 0; i < 50; i++) {
+        const y = Math.random() * 512;
+        ctx.strokeStyle = `rgba(255, 240, 200, ${Math.random() * 0.3})`;
+        ctx.lineWidth = Math.random() * 20 + 5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.quadraticCurveTo(256, y + Math.random() * 50 - 25, 512, y);
+        ctx.stroke();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createEarthTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Ocean base
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Continents
+      const continents = [
+        {x: 100, y: 150, w: 120, h: 80},
+        {x: 250, y: 200, w: 150, h: 100},
+        {x: 350, y: 100, w: 100, h: 70},
+        {x: 50, y: 350, w: 130, h: 90},
+        {x: 300, y: 380, w: 140, h: 80}
+      ];
+      
+      ctx.fillStyle = '#4ade80';
+      continents.forEach(cont => {
+        ctx.beginPath();
+        ctx.ellipse(cont.x, cont.y, cont.w, cont.h, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      
+      // Clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      for (let i = 0; i < 80; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 30 + 10;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createMarsTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Rust base
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#e27b58');
+      gradient.addColorStop(0.5, '#c1440e');
+      gradient.addColorStop(1, '#8b2500');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Darker regions
+      for (let i = 0; i < 30; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const radius = Math.random() * 40 + 20;
+        ctx.fillStyle = `rgba(100, 40, 20, ${Math.random() * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // Polar ice caps
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.beginPath();
+      ctx.arc(256, 50, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(256, 462, 35, 0, Math.PI * 2);
+      ctx.fill();
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createJupiterTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+      
+      // Base gradient
+      const gradient = ctx.createLinearGradient(0, 0, 0, 1024);
+      gradient.addColorStop(0, '#e8c499');
+      gradient.addColorStop(0.3, '#d4a574');
+      gradient.addColorStop(0.7, '#c4955c');
+      gradient.addColorStop(1, '#b88a4c');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1024, 1024);
+      
+      // Horizontal bands
+      const bands = 20;
+      for (let i = 0; i < bands; i++) {
+        const y = (1024 / bands) * i;
+        const height = 1024 / bands;
+        const colors = ['#e8c499', '#d4a574', '#c4955c', '#b88a4c', '#a67844'];
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.globalAlpha = 0.3 + Math.random() * 0.3;
+        
+        // Wavy bands
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        for (let x = 0; x < 1024; x += 10) {
+          const wave = Math.sin(x * 0.02 + i) * 5;
+          ctx.lineTo(x, y + wave);
+        }
+        ctx.lineTo(1024, y + height);
+        ctx.lineTo(0, y + height);
+        ctx.closePath();
+        ctx.fill();
+      }
+      
+      ctx.globalAlpha = 1.0;
+      
+      // Great Red Spot
+      const grsX = 700;
+      const grsY = 650;
+      const grsW = 180;
+      const grsH = 120;
+      
+      const grsGradient = ctx.createRadialGradient(grsX, grsY, 0, grsX, grsY, grsW);
+      grsGradient.addColorStop(0, '#d94848');
+      grsGradient.addColorStop(0.4, '#c44444');
+      grsGradient.addColorStop(0.7, '#a63838');
+      grsGradient.addColorStop(1, '#8b2020');
+      
+      ctx.fillStyle = grsGradient;
+      ctx.beginPath();
+      ctx.ellipse(grsX, grsY, grsW, grsH, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Swirls in Great Red Spot
+      ctx.strokeStyle = 'rgba(255, 100, 100, 0.3)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(grsX + Math.random() * 60 - 30, grsY + Math.random() * 40 - 20, 20 + i * 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      // Turbulent regions
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.2})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, Math.random() * 15 + 5, Math.random() * 8 + 3, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSaturnTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Pale yellow bands
+      for (let y = 0; y < 512; y += 20) {
+        const colors = ['#f4e4b7', '#f4d47c', '#e6c84d', '#d4b847'];
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.fillRect(0, y, 512, 20);
+      }
+      
+      // Band details
+      for (let i = 0; i < 30; i++) {
+        const y = Math.random() * 512;
+        ctx.strokeStyle = `rgba(220, 200, 150, ${Math.random() * 0.3})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createUranusTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Cyan-blue gradient
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#a8e6f7');
+      gradient.addColorStop(0.5, '#7dd0e8');
+      gradient.addColorStop(1, '#4fa8c5');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Subtle bands
+      for (let i = 0; i < 20; i++) {
+        const y = Math.random() * 512;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.random() * 0.1})`;
+        ctx.lineWidth = Math.random() * 10 + 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createNeptuneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      
+      // Deep blue gradient
+      const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      gradient.addColorStop(0, '#5b7fc7');
+      gradient.addColorStop(0.5, '#4060b0');
+      gradient.addColorStop(1, '#2a3d7a');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      
+      // Great Dark Spot
+      ctx.fillStyle = 'rgba(30, 40, 80, 0.6)';
+      ctx.beginPath();
+      ctx.ellipse(300, 250, 60, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Atmospheric storms
+      for (let i = 0; i < 40; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = `rgba(180, 200, 255, ${Math.random() * 0.2})`;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.random() * 10 + 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createPlanet(size, textureFunction, distance, orbitSpeed, rotationSpeed, hasRings = false) {
       const planetGroup = new THREE.Group();
       
       // Orbit path
@@ -247,12 +923,13 @@
       orbitRing.rotation.x = Math.PI / 2;
       scene.add(orbitRing);
 
-      // Planet
-      const planetGeometry = new THREE.SphereGeometry(size, 32, 32);
+      // Planet with texture
+      const planetGeometry = new THREE.SphereGeometry(size, 64, 64);
+      const texture = textureFunction();
       const planetMaterial = new THREE.MeshStandardMaterial({ 
-        color: color,
-        roughness: 0.8,
-        metalness: 0.2
+        map: texture,
+        roughness: 0.9,
+        metalness: 0.1
       });
       const planet = new THREE.Mesh(planetGeometry, planetMaterial);
       planet.castShadow = true;
@@ -263,11 +940,36 @@
       // Add rings for Saturn
       if (hasRings) {
         const ringGeometry = new THREE.RingGeometry(size * 1.5, size * 2.5, 64);
+        
+        // Create ring texture
+        const ringCanvas = document.createElement('canvas');
+        ringCanvas.width = 512;
+        ringCanvas.height = 512;
+        const ringCtx = ringCanvas.getContext('2d');
+        
+        const ringGradient = ringCtx.createRadialGradient(256, 256, 100, 256, 256, 256);
+        ringGradient.addColorStop(0, 'rgba(230, 200, 120, 0.9)');
+        ringGradient.addColorStop(0.3, 'rgba(210, 180, 100, 0.8)');
+        ringGradient.addColorStop(0.6, 'rgba(190, 160, 80, 0.6)');
+        ringGradient.addColorStop(1, 'rgba(170, 140, 60, 0.3)');
+        ringCtx.fillStyle = ringGradient;
+        ringCtx.fillRect(0, 0, 512, 512);
+        
+        // Ring bands
+        for (let i = 0; i < 10; i++) {
+          ringCtx.strokeStyle = `rgba(150, 120, 60, ${Math.random() * 0.3})`;
+          ringCtx.lineWidth = 2;
+          ringCtx.beginPath();
+          ringCtx.arc(256, 256, 100 + i * 15, 0, Math.PI * 2);
+          ringCtx.stroke();
+        }
+        
+        const ringTexture = new THREE.CanvasTexture(ringCanvas);
         const ringMaterial = new THREE.MeshBasicMaterial({
-          color: 0xd4af37,
+          map: ringTexture,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.7
+          opacity: 0.8
         });
         const ring = new THREE.Mesh(ringGeometry, ringMaterial);
         ring.rotation.x = Math.PI / 2.3;
@@ -288,56 +990,253 @@
     }
 
     function createPlanets() {
-      // Mercury
-      planets.push(createPlanet(2.5, 0x8c7853, 40, 0.04, 0.01));
+      // Mercury - with craters
+      planets.push(createPlanet(2.5, createMercuryTexture, 40, 0.04, 0.01));
       
-      // Venus
-      planets.push(createPlanet(4, 0xffc649, 60, 0.03, 0.008));
+      // Venus - with atmosphere
+      planets.push(createPlanet(4, createVenusTexture, 60, 0.03, 0.008));
       
-      // Earth
-      planets.push(createPlanet(4.5, 0x4a90e2, 80, 0.025, 0.01));
+      // Earth - with continents and clouds
+      planets.push(createPlanet(4.5, createEarthTexture, 80, 0.025, 0.01));
       
-      // Mars
-      planets.push(createPlanet(3, 0xe27b58, 100, 0.02, 0.009));
+      // Mars - with ice caps
+      planets.push(createPlanet(3, createMarsTexture, 100, 0.02, 0.009));
       
-      // Jupiter
-      planets.push(createPlanet(12, 0xd4a574, 140, 0.013, 0.02));
+      // Jupiter - with Great Red Spot and bands
+      planets.push(createPlanet(12, createJupiterTexture, 140, 0.013, 0.02));
       
-      // Saturn
-      planets.push(createPlanet(10, 0xf4d47c, 180, 0.01, 0.018, true));
+      // Saturn - with bands and rings
+      planets.push(createPlanet(10, createSaturnTexture, 180, 0.01, 0.018, true));
       
-      // Uranus
-      planets.push(createPlanet(6, 0x7dd0e8, 220, 0.007, 0.012));
+      // Uranus - icy blue
+      planets.push(createPlanet(6, createUranusTexture, 220, 0.007, 0.012));
       
-      // Neptune
-      planets.push(createPlanet(6, 0x5b7fc7, 260, 0.005, 0.011));
+      // Neptune - with Great Dark Spot
+      planets.push(createPlanet(6, createNeptuneTexture, 260, 0.005, 0.011));
     }
 
     function animate() {
       animationId = requestAnimationFrame(animate);
 
       if (!isPaused) {
-        // Rotate sun
+        const time = Date.now() * 0.001;
+        
+        // Rotate sun and animate all layers with wave-like motion
         if (sun) {
-          sun.rotation.y += 0.001 * currentSpeed;
+          const sunCore = sun.getObjectByName('sunCore');
+          const photosphere = sun.getObjectByName('photosphere');
+          const chromosphere = sun.getObjectByName('chromosphere');
+          const corona1 = sun.getObjectByName('corona1');
+          const corona2 = sun.getObjectByName('corona2');
+          const corona3 = sun.getObjectByName('corona3');
+          const flares = sun.getObjectByName('flares');
+          const prominences = sun.getObjectByName('prominences');
+          
+          // Rotate core with texture
+          if (sunCore) {
+            sunCore.rotation.y += 0.0005 * currentSpeed;
+          }
+          
+          // Photosphere wave animation
+          if (photosphere) {
+            photosphere.rotation.y += 0.001 * currentSpeed;
+            photosphere.rotation.x = Math.sin(time * 0.5) * 0.05;
+            photosphere.material.opacity = 0.35 + Math.sin(time * 3) * 0.15;
+          }
+          
+          // Chromosphere undulating motion
+          if (chromosphere) {
+            chromosphere.rotation.y -= 0.0008 * currentSpeed;
+            chromosphere.rotation.z = Math.cos(time * 0.7) * 0.08;
+            chromosphere.material.opacity = 0.2 + Math.sin(time * 2.5) * 0.1;
+            
+            // Wave scaling effect
+            const scaleWave = 1 + Math.sin(time * 2) * 0.02;
+            chromosphere.scale.set(scaleWave, scaleWave, scaleWave);
+          }
+          
+          // Corona layer 1 with complex wave patterns
+          if (corona1) {
+            corona1.rotation.y += 0.0012 * currentSpeed;
+            corona1.rotation.x = Math.sin(time * 0.8) * 0.1;
+            corona1.rotation.z = Math.cos(time * 0.6) * 0.08;
+            corona1.material.opacity = 0.18 + Math.sin(time * 2.2) * 0.08;
+            
+            const wave1 = 1 + Math.sin(time * 1.8) * 0.03;
+            corona1.scale.set(wave1, wave1, wave1);
+          }
+          
+          // Corona layer 2 with opposing wave motion
+          if (corona2) {
+            corona2.rotation.y -= 0.001 * currentSpeed;
+            corona2.rotation.x = Math.cos(time * 1.2) * 0.12;
+            corona2.rotation.z = Math.sin(time * 0.9) * 0.1;
+            corona2.material.opacity = 0.13 + Math.sin(time * 1.8) * 0.06;
+            
+            const wave2 = 1 + Math.cos(time * 2.3) * 0.035;
+            corona2.scale.set(wave2, wave2, wave2);
+          }
+          
+          // Corona layer 3 with slow breathing effect
+          if (corona3) {
+            corona3.rotation.y += 0.0007 * currentSpeed;
+            corona3.rotation.x = Math.sin(time * 0.4) * 0.15;
+            corona3.rotation.z = Math.cos(time * 0.5) * 0.12;
+            corona3.material.opacity = 0.08 + Math.sin(time * 1.5) * 0.04;
+            
+            const breathe = 1 + Math.sin(time * 1.2) * 0.05;
+            corona3.scale.set(breathe, breathe, breathe);
+          }
+          
+          // Animate solar flares with dynamic particle movement
+          if (flares) {
+            flares.rotation.x += 0.002 * currentSpeed;
+            flares.rotation.y += 0.003 * currentSpeed;
+            flares.rotation.z += 0.001 * currentSpeed;
+            flares.material.opacity = 0.7 + Math.sin(time * 4) * 0.25;
+            
+            const positions = flares.geometry.attributes.position.array;
+            const velocities = flares.geometry.attributes.velocity.array;
+            const lifetimes = flares.geometry.attributes.lifetime.array;
+            
+            for (let i = 0; i < positions.length; i += 3) {
+              // Update particle positions with wave motion
+              positions[i] += velocities[i] * currentSpeed;
+              positions[i + 1] += velocities[i + 1] * currentSpeed;
+              positions[i + 2] += velocities[i + 2] * currentSpeed;
+              
+              // Add sinusoidal wave to particles
+              const waveOffset = Math.sin(time * 2 + i * 0.1) * 0.3;
+              positions[i + 1] += waveOffset * currentSpeed;
+              
+              // Update lifetime
+              lifetimes[i / 3] += 0.01 * currentSpeed;
+              
+              // Reset particles that drift too far
+              const dist = Math.sqrt(
+                positions[i] * positions[i] +
+                positions[i + 1] * positions[i + 1] +
+                positions[i + 2] * positions[i + 2]
+              );
+              
+              if (dist > 45 || lifetimes[i / 3] > 1) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const radius = 21 + Math.random() * 5;
+                
+                positions[i] = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i + 2] = radius * Math.cos(phi);
+                
+                velocities[i] = (Math.random() - 0.5) * 0.2;
+                velocities[i + 1] = (Math.random() - 0.5) * 0.2;
+                velocities[i + 2] = (Math.random() - 0.5) * 0.2;
+                
+                lifetimes[i / 3] = 0;
+              }
+            }
+            
+            flares.geometry.attributes.position.needsUpdate = true;
+            flares.geometry.attributes.lifetime.needsUpdate = true;
+          }
+          
+          // Animate prominence eruptions with pulsing
+          if (prominences) {
+            prominences.rotation.x -= 0.001 * currentSpeed;
+            prominences.rotation.y += 0.0015 * currentSpeed;
+            prominences.material.opacity = 0.6 + Math.sin(time * 3.5) * 0.2;
+            
+            const pulseScale = 1 + Math.sin(time * 2.8) * 0.08;
+            prominences.scale.set(pulseScale, pulseScale, pulseScale);
+          }
         }
 
-        // Orbit and rotate planets
-        planets.forEach((planetData) => {
-          // Orbit
+        // Orbit and rotate planets with elliptical paths
+        planets.forEach((planetData, index) => {
+          // Elliptical orbit with slight inclination
           planetData.angle += planetData.orbitSpeed * currentSpeed * 0.01;
-          planetData.group.position.x = Math.cos(planetData.angle) * planetData.distance;
-          planetData.group.position.z = Math.sin(planetData.angle) * planetData.distance;
+          
+          const ellipseA = planetData.distance;
+          const ellipseB = planetData.distance * 0.98; // Slight ellipse
+          const inclination = (index * 0.02) - 0.04; // Varying orbital planes
+          
+          planetData.group.position.x = Math.cos(planetData.angle) * ellipseA;
+          planetData.group.position.z = Math.sin(planetData.angle) * ellipseB;
+          planetData.group.position.y = Math.sin(planetData.angle * 2) * inclination * 20;
 
-          // Rotation
+          // Planet rotation
           planetData.planet.rotation.y += planetData.rotationSpeed * currentSpeed * 0.01;
+          
+          // Gentle bobbing motion for more realism
+          const bobbing = Math.sin(time * 0.5 + index) * 0.5;
+          planetData.group.position.y += bobbing;
         });
 
-        // Auto-rotate camera if enabled and not manually controlled
+        // Animate twinkling stars
+        const stars1 = scene.getObjectByName('stars1');
+        const stars2 = scene.getObjectByName('stars2');
+        
+        if (stars2) {
+          stars2.material.opacity = 0.8 + Math.sin(time * 2) * 0.2;
+          stars2.rotation.y += 0.00005 * currentSpeed;
+        }
+        
+        // Animate nebula clouds with slow drift
+        const nebula = scene.getObjectByName('nebula');
+        if (nebula) {
+          nebula.children.forEach((cloud, index) => {
+            cloud.rotation.x += 0.00002 * currentSpeed * (index + 1);
+            cloud.rotation.y += 0.00003 * currentSpeed * (index + 1);
+            cloud.material.opacity = cloud.material.opacity + Math.sin(time * 0.5 + index) * 0.001;
+          });
+        }
+        
+        // Animate asteroid belt
+        const asteroidBelt = scene.getObjectByName('asteroidBelt');
+        if (asteroidBelt) {
+          asteroidBelt.children.forEach((asteroid) => {
+            const userData = asteroid.userData;
+            userData.angle += userData.orbitSpeed * currentSpeed * 0.001;
+            
+            asteroid.position.x = Math.cos(userData.angle) * userData.radius;
+            asteroid.position.z = Math.sin(userData.angle) * userData.radius;
+            
+            asteroid.rotation.x += userData.rotationSpeed * currentSpeed * 0.05;
+            asteroid.rotation.y += userData.rotationSpeed * currentSpeed * 0.03;
+          });
+        }
+        
+        // Animate space dust drifting
+        const spaceDust = scene.getObjectByName('spaceDust');
+        if (spaceDust) {
+          const dustPositions = spaceDust.geometry.attributes.position.array;
+          const dustVelocities = spaceDust.geometry.attributes.velocity.array;
+          
+          for (let i = 0; i < dustPositions.length; i += 3) {
+            dustPositions[i] += dustVelocities[i] * currentSpeed;
+            dustPositions[i + 1] += dustVelocities[i + 1] * currentSpeed;
+            dustPositions[i + 2] += dustVelocities[i + 2] * currentSpeed;
+            
+            // Wrap around if too far
+            if (Math.abs(dustPositions[i]) > 500) dustPositions[i] *= -0.9;
+            if (Math.abs(dustPositions[i + 1]) > 500) dustPositions[i + 1] *= -0.9;
+            if (Math.abs(dustPositions[i + 2]) > 500) dustPositions[i + 2] *= -0.9;
+          }
+          
+          spaceDust.geometry.attributes.position.needsUpdate = true;
+          spaceDust.rotation.x += 0.0001 * currentSpeed;
+          spaceDust.rotation.y += 0.0002 * currentSpeed;
+        }
+        
+        // Smooth cinematic camera movement
         if (autoRotate) {
-          const time = Date.now() * 0.00005 * currentSpeed;
-          camera.position.x = Math.cos(time) * 300;
-          camera.position.z = Math.sin(time) * 300;
+          const cameraTime = time * 0.00008 * currentSpeed;
+          const cameraRadius = 300;
+          const cameraHeight = 150 + Math.sin(cameraTime * 0.5) * 30;
+          
+          camera.position.x = Math.cos(cameraTime) * cameraRadius;
+          camera.position.z = Math.sin(cameraTime) * cameraRadius;
+          camera.position.y = cameraHeight;
           camera.lookAt(0, 0, 0);
         }
       }
@@ -462,5 +1361,5 @@
       });
     }
   </script>
- <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a483066b7308032',t:'MTc2NDE0NzU2MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a483ff956b78032',t:'MTc2NDE0ODE5Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
