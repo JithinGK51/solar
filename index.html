@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Solar System</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Space Grotesk', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    .solar-system-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: #000000;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    .header {
+      position: absolute;
+      top: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .title {
+      font-size: 48px;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+      text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+    }
+
+    .description {
+      font-size: 18px;
+      color: #b8c5d6;
+      margin: 8px 0 0 0;
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 5%;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 15px;
+      z-index: 100;
+    }
+
+    .control-button {
+      padding: 12px 24px;
+      background: rgba(74, 144, 226, 0.9);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+
+    .control-button:hover {
+      background: rgba(74, 144, 226, 1);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(74, 144, 226, 0.4);
+    }
+
+    .control-button:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 768px) {
+      .title {
+        font-size: 32px;
+      }
+      
+      .description {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="solar-system-container">
+   <div id="canvas-container"></div>
+   <header class="header">
+    <h1 class="title" id="title">3D Solar System</h1>
+    <p class="description" id="description">Explore realistic 3D planetary models</p>
+   </header>
+   <div class="controls"><button class="control-button" id="pauseBtn">Pause</button> <button class="control-button" id="speedBtn">Speed Up</button> <button class="control-button" id="resetBtn">Reset View</button>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      title_text: "3D Solar System",
+      description_text: "Explore realistic 3D planetary models",
+      background_color: "#000000",
+      surface_color: "#1a1f3a",
+      text_color: "#ffffff",
+      primary_action_color: "#4a90e2",
+      secondary_action_color: "#b8c5d6"
+    };
+
+    let scene, camera, renderer, controls;
+    let sun, planets = [];
+    let isPaused = false;
+    let currentSpeed = 1;
+    let animationId;
+    let autoRotate = true;
+
+    function init() {
+      // Scene setup
+      scene = new THREE.Scene();
+      
+      // Camera setup
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+      camera.position.set(0, 150, 300);
+      camera.lookAt(0, 0, 0);
+
+      // Renderer setup
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      // OrbitControls setup
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.minDistance = 50;
+      controls.maxDistance = 800;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+      controls.enableRotate = true;
+      controls.autoRotate = false;
+      controls.autoRotateSpeed = 0.5;
+
+      // Stop auto-rotate when user interacts
+      controls.addEventListener('start', () => {
+        autoRotate = false;
+      });
+
+      // Starfield
+      createStarfield();
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0x333333);
+      scene.add(ambientLight);
+
+      const sunLight = new THREE.PointLight(0xffffff, 2, 5000);
+      sunLight.position.set(0, 0, 0);
+      sunLight.castShadow = true;
+      scene.add(sunLight);
+
+      // Create Sun
+      createSun();
+
+      // Create Planets
+      createPlanets();
+
+      // Handle resize
+      window.addEventListener('resize', onWindowResize);
+
+      // Setup controls
+      setupControls();
+
+      // Start animation
+      animate();
+    }
+
+    function createStarfield() {
+      const starsGeometry = new THREE.BufferGeometry();
+      const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5 });
+
+      const starsVertices = [];
+      for (let i = 0; i < 10000; i++) {
+        const x = (Math.random() - 0.5) * 4000;
+        const y = (Math.random() - 0.5) * 4000;
+        const z = (Math.random() - 0.5) * 4000;
+        starsVertices.push(x, y, z);
+      }
+
+      starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+      const stars = new THREE.Points(starsGeometry, starsMaterial);
+      scene.add(stars);
+    }
+
+    function createSun() {
+      const sunGeometry = new THREE.SphereGeometry(20, 64, 64);
+      const sunMaterial = new THREE.MeshBasicMaterial({ 
+        color: 0xfdb813,
+        emissive: 0xfdb813,
+        emissiveIntensity: 1
+      });
+      sun = new THREE.Mesh(sunGeometry, sunMaterial);
+      
+      // Sun glow
+      const glowGeometry = new THREE.SphereGeometry(22, 64, 64);
+      const glowMaterial = new THREE.MeshBasicMaterial({
+        color: 0xff6600,
+        transparent: true,
+        opacity: 0.3
+      });
+      const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+      sun.add(glow);
+      
+      scene.add(sun);
+    }
+
+    function createPlanet(size, color, distance, orbitSpeed, rotationSpeed, hasRings = false) {
+      const planetGroup = new THREE.Group();
+      
+      // Orbit path
+      const orbitGeometry = new THREE.RingGeometry(distance - 0.5, distance + 0.5, 128);
+      const orbitMaterial = new THREE.MeshBasicMaterial({ 
+        color: 0x444444, 
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.2
+      });
+      const orbitRing = new THREE.Mesh(orbitGeometry, orbitMaterial);
+      orbitRing.rotation.x = Math.PI / 2;
+      scene.add(orbitRing);
+
+      // Planet
+      const planetGeometry = new THREE.SphereGeometry(size, 32, 32);
+      const planetMaterial = new THREE.MeshStandardMaterial({ 
+        color: color,
+        roughness: 0.8,
+        metalness: 0.2
+      });
+      const planet = new THREE.Mesh(planetGeometry, planetMaterial);
+      planet.castShadow = true;
+      planet.receiveShadow = true;
+      
+      planetGroup.add(planet);
+
+      // Add rings for Saturn
+      if (hasRings) {
+        const ringGeometry = new THREE.RingGeometry(size * 1.5, size * 2.5, 64);
+        const ringMaterial = new THREE.MeshBasicMaterial({
+          color: 0xd4af37,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.7
+        });
+        const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+        ring.rotation.x = Math.PI / 2.3;
+        planetGroup.add(ring);
+      }
+
+      planetGroup.position.x = distance;
+      scene.add(planetGroup);
+
+      return {
+        group: planetGroup,
+        planet: planet,
+        distance: distance,
+        orbitSpeed: orbitSpeed,
+        rotationSpeed: rotationSpeed,
+        angle: Math.random() * Math.PI * 2
+      };
+    }
+
+    function createPlanets() {
+      // Mercury
+      planets.push(createPlanet(2.5, 0x8c7853, 40, 0.04, 0.01));
+      
+      // Venus
+      planets.push(createPlanet(4, 0xffc649, 60, 0.03, 0.008));
+      
+      // Earth
+      planets.push(createPlanet(4.5, 0x4a90e2, 80, 0.025, 0.01));
+      
+      // Mars
+      planets.push(createPlanet(3, 0xe27b58, 100, 0.02, 0.009));
+      
+      // Jupiter
+      planets.push(createPlanet(12, 0xd4a574, 140, 0.013, 0.02));
+      
+      // Saturn
+      planets.push(createPlanet(10, 0xf4d47c, 180, 0.01, 0.018, true));
+      
+      // Uranus
+      planets.push(createPlanet(6, 0x7dd0e8, 220, 0.007, 0.012));
+      
+      // Neptune
+      planets.push(createPlanet(6, 0x5b7fc7, 260, 0.005, 0.011));
+    }
+
+    function animate() {
+      animationId = requestAnimationFrame(animate);
+
+      if (!isPaused) {
+        // Rotate sun
+        if (sun) {
+          sun.rotation.y += 0.001 * currentSpeed;
+        }
+
+        // Orbit and rotate planets
+        planets.forEach((planetData) => {
+          // Orbit
+          planetData.angle += planetData.orbitSpeed * currentSpeed * 0.01;
+          planetData.group.position.x = Math.cos(planetData.angle) * planetData.distance;
+          planetData.group.position.z = Math.sin(planetData.angle) * planetData.distance;
+
+          // Rotation
+          planetData.planet.rotation.y += planetData.rotationSpeed * currentSpeed * 0.01;
+        });
+
+        // Auto-rotate camera if enabled and not manually controlled
+        if (autoRotate) {
+          const time = Date.now() * 0.00005 * currentSpeed;
+          camera.position.x = Math.cos(time) * 300;
+          camera.position.z = Math.sin(time) * 300;
+          camera.lookAt(0, 0, 0);
+        }
+      }
+
+      // Update controls
+      controls.update();
+
+      renderer.render(scene, camera);
+    }
+
+    function setupControls() {
+      const pauseBtn = document.getElementById('pauseBtn');
+      const speedBtn = document.getElementById('speedBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      pauseBtn.addEventListener('click', () => {
+        isPaused = !isPaused;
+        pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+      });
+
+      speedBtn.addEventListener('click', () => {
+        const speeds = [1, 2, 5];
+        const speedIndex = speeds.indexOf(currentSpeed);
+        currentSpeed = speeds[(speedIndex + 1) % speeds.length];
+        speedBtn.textContent = currentSpeed === 1 ? 'Speed Up' : `${currentSpeed}x Speed`;
+      });
+
+      resetBtn.addEventListener('click', () => {
+        camera.position.set(0, 150, 300);
+        controls.target.set(0, 0, 0);
+        controls.update();
+        autoRotate = true;
+        currentSpeed = 1;
+        speedBtn.textContent = 'Speed Up';
+      });
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    async function onConfigChange(config) {
+      const titleElement = document.getElementById('title');
+      const descriptionElement = document.getElementById('description');
+      const buttons = document.querySelectorAll('.control-button');
+
+      titleElement.textContent = config.title_text || defaultConfig.title_text;
+      titleElement.style.color = config.text_color || defaultConfig.text_color;
+
+      descriptionElement.textContent = config.description_text || defaultConfig.description_text;
+      descriptionElement.style.color = config.secondary_action_color || defaultConfig.secondary_action_color;
+
+      const primaryAction = config.primary_action_color || defaultConfig.primary_action_color;
+      buttons.forEach(button => {
+        button.style.background = primaryAction + 'e6';
+      });
+
+      // Update scene background
+      if (renderer) {
+        const bgColor = config.background_color || defaultConfig.background_color;
+        renderer.setClearColor(bgColor);
+      }
+    }
+
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [
+          {
+            get: () => config.background_color || defaultConfig.background_color,
+            set: (value) => {
+              config.background_color = value;
+              window.elementSdk.setConfig({ background_color: value });
+            }
+          },
+          {
+            get: () => config.text_color || defaultConfig.text_color,
+            set: (value) => {
+              config.text_color = value;
+              window.elementSdk.setConfig({ text_color: value });
+            }
+          },
+          {
+            get: () => config.primary_action_color || defaultConfig.primary_action_color,
+            set: (value) => {
+              config.primary_action_color = value;
+              window.elementSdk.setConfig({ primary_action_color: value });
+            }
+          },
+          {
+            get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+            set: (value) => {
+              config.secondary_action_color = value;
+              window.elementSdk.setConfig({ secondary_action_color: value });
+            }
+          }
+        ],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ["title_text", config.title_text || defaultConfig.title_text],
+        ["description_text", config.description_text || defaultConfig.description_text]
+      ]);
+    }
+
+    // Initialize Three.js scene
+    init();
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a483066b7308032',t:'MTc2NDE0NzU2MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
